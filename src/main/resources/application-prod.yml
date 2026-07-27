@@ -1,0 +1,67 @@
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+      database: ${REDIS_DATABASE:0}
+      username: ${REDIS_USERNAME:}
+      password: ${REDIS_PASSWORD}
+      ssl:
+        enabled: ${REDIS_SSL_ENABLED:false}
+
+  rabbitmq:
+    addresses: ${RABBITMQ_ADDRESSES}
+    username: ${RABBITMQ_USERNAME}
+    password: ${RABBITMQ_PASSWORD}
+    virtual-host: ${RABBITMQ_VHOST:/}
+    ssl:
+      enabled: ${RABBITMQ_SSL_ENABLED:false}
+
+  flyway:
+    enabled: true
+
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_ENABLED:false}
+  swagger-ui:
+    enabled: ${SPRINGDOC_ENABLED:false}
+
+management:
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    root: INFO
+    com.sunny.qxshop: INFO
+
+qxshop:
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+  storage:
+    provider: ${STORAGE_PROVIDER}
+    bucket: ${STORAGE_BUCKET}
+    region: ${STORAGE_REGION}
+    endpoint: ${STORAGE_ENDPOINT:}
+    access-key-id: ${STORAGE_ACCESS_KEY_ID}
+    access-key-secret: ${STORAGE_ACCESS_KEY_SECRET}
+    public-base-url: ${STORAGE_PUBLIC_BASE_URL}
+  sms:
+    provider: ${SMS_PROVIDER}
+    sign-name: ${SMS_SIGN_NAME}
+    template-code: ${SMS_TEMPLATE_CODE}
+    access-key-id: ${SMS_ACCESS_KEY_ID}
+    access-key-secret: ${SMS_ACCESS_KEY_SECRET}
+

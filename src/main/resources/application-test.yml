@@ -1,0 +1,54 @@
+spring:
+  config:
+    activate:
+      on-profile: test
+
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: jdbc:h2:mem:qxshop_test;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+
+  data:
+    redis:
+      repositories:
+        enabled: false
+
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
+      direct:
+        auto-startup: false
+
+  flyway:
+    enabled: false
+
+  cache:
+    type: none
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  health:
+    redis:
+      enabled: false
+    rabbit:
+      enabled: false
+
+logging:
+  level:
+    root: WARN
+    com.sunny.qxshop: INFO
+
+qxshop:
+  security:
+    jwt:
+      secret: dGVzdC1qd3Qtc2VjcmV0LWF0LWxlYXN0LTI1Ni1iaXRzLWxvbmc=
+  sms:
+    provider: mock
+

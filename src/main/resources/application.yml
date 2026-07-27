@@ -1,0 +1,265 @@
+# ============================================================
+# 服务器基础配置（依赖 spring-boot-starter-web，内嵌 Tomcat）
+# ============================================================
+server:
+  port: ${SERVER_PORT:8080}                # 服务端口，支持环境变量覆盖
+  shutdown: graceful                       # 启用优雅停机，等待活动请求处理完毕再关闭
+  forward-headers-strategy: framework      # 处理反向代理（如 Nginx）转发的请求头，获取真实客户端 IP
+  servlet:
+    context-path: /                        # 应用上下文根路径
+
+# ============================================================
+# Spring 核心配置
+# ============================================================
+spring:
+  application:
+    name: qxshop                           # 应用名称，用于服务注册、日志、监控标签
+
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local} # 激活的配置环境（local/dev/prod），默认 local
+
+  lifecycle:
+    timeout-per-shutdown-phase: 30s        # 优雅停机每个阶段的超时时间
+
+  # Jackson JSON 序列化（spring-boot-starter-json 自动引入）
+  jackson:
+    default-property-inclusion: non_null   # 序列化时忽略 null 字段，减少响应体积
+    time-zone: Asia/Shanghai               # 统一时区，避免时间偏移
+
+  # Servlet 编码与文件上传配置（spring-boot-starter-web 内置）
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true                          # 强制使用 UTF-8 编码，防止乱码
+    multipart:
+      enabled: true
+      max-file-size: 10MB                  # 单个上传文件最大大小
+      max-request-size: 20MB               # 单次请求总文件大小上限
+
+  # ============================================================
+  # 数据源连接池（依赖 mysql-connector-java 和 HikariCP）
+  # ============================================================
+  datasource:
+    hikari:
+      pool-name: QxShopHikariPool
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}   # 最小空闲连接数
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:20} # 最大连接数
+      connection-timeout: 30000             # 获取连接超时（毫秒）
+      validation-timeout: 5000              # 连接校验超时
+      idle-timeout: 600000                  # 空闲连接存活时间（毫秒）
+      max-lifetime: 1800000                 # 连接最大生命周期（毫秒）
+
+  # ============================================================
+  # Redis 缓存配置（依赖 spring-boot-starter-data-redis，使用 Lettuce 客户端）
+  # ============================================================
+  data:
+    redis:
+      timeout: 3s                           # 读写超时
+      connect-timeout: 3s                   # 连接超时
+      lettuce:
+        pool:
+          enabled: true
+          max-active: ${REDIS_POOL_MAX_ACTIVE:16}   # 最大活跃连接数
+          max-idle: ${REDIS_POOL_MAX_IDLE:8}        # 最大空闲连接数
+          min-idle: ${REDIS_POOL_MIN_IDLE:2}        # 最小空闲连接数
+          max-wait: 3s                              # 获取连接最大等待时间
+
+  # Spring Cache 抽象层，使用 Redis 作为缓存存储
+  cache:
+    type: redis
+    redis:
+      time-to-live: 10m                    # 默认缓存过期时间
+      cache-null-values: false             # 不缓存 null 值
+      use-key-prefix: true                 # 启用 key 前缀
+      key-prefix: "qxshop:"                # 统一缓存前缀，便于区分和清理
+
+  # ============================================================
+  # RabbitMQ 消息队列（依赖 spring-boot-starter-amqp）
+  # ============================================================
+  rabbitmq:
+    connection-timeout: 10s
+    requested-heartbeat: 30s                # 心跳间隔，保持连接活跃
+    publisher-confirm-type: correlated      # 开启发布确认（异步回调）
+    publisher-returns: true                 # 开启 Return 机制（消息不可达时回调）
+    template:
+      mandatory: true                       # 启用 mandatory，配合 ReturnListener
+      retry:
+        enabled: true
+        initial-interval: 1s
+        multiplier: 2
+        max-retries: 2                      # 发布端最大重试次数（注意：此版本为 max-retries，非 max-attempts）
+        max-interval: 10s
+    listener:
+      simple:
+        acknowledge-mode: manual            # 手动 ACK，由业务代码控制消息确认
+        prefetch: ${RABBITMQ_PREFETCH:20}   # 每次预取消息数
+        concurrency: ${RABBITMQ_CONCURRENCY:2}      # 最小消费者数
+        max-concurrency: ${RABBITMQ_MAX_CONCURRENCY:8} # 最大消费者数
+        default-requeue-rejected: false     # 拒绝后不重新入队，通常进入死信队列
+        retry:
+          enabled: false                    # 关闭消费者重试，由业务自行处理
+
+  # ============================================================
+  # Flyway 数据库版本迁移（依赖 flyway-core）
+  # ============================================================
+  flyway:
+    locations: classpath:db/migration       # SQL 迁移脚本存放目录
+    baseline-on-migrate: false              # 是否对非空数据库自动基线（建议手动处理）
+    validate-on-migrate: true               # 迁移前校验脚本合法性
+    clean-disabled: true                    # 禁用 clean 命令，防止误删数据
+    out-of-order: false                     # 禁止乱序执行迁移
+
+# ============================================================
+# MyBatis-Plus 持久层（依赖 mybatis-plus-boot-starter）
+# ============================================================
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml  # XML 映射文件路径
+  type-aliases-package: com.sunny.qxshop.modules # 实体类包名，用于简化别名
+  configuration:
+    map-underscore-to-camel-case: true     # 数据库字段下划线转驼峰映射
+    cache-enabled: false                   # 关闭二级缓存（推荐使用 Redis 做分布式缓存）
+    call-setters-on-nulls: false           # 不调用 setter 处理 null 值（避免覆盖默认值）
+    jdbc-type-for-null: "NULL"             # null 值映射为 JDBC NULL
+    default-enum-type-handler: org.apache.ibatis.type.EnumTypeHandler # 枚举类型默认处理器
+  global-config:
+    banner: false                          # 关闭 MyBatis-Plus 启动 banner
+    db-config:
+      id-type: assign_id                   # 主键策略：雪花算法（分布式唯一 ID）
+      logic-delete-field: deletedAt        # 逻辑删除字段名
+      logic-delete-value: "now(3)"         # 删除时设置为当前时间（毫秒级，与 MySQL 兼容）
+      logic-not-delete-value: "null"       # 未删除时为 null
+      update-strategy: not_null            # 更新时只更新非空字段（防止误置 null）
+
+# ============================================================
+# SpringDoc OpenAPI 文档（依赖 springdoc-openapi-starter-webmvc-ui）
+# ============================================================
+springdoc:
+  api-docs:
+    path: /v3/api-docs                    # OpenAPI JSON 端点
+  swagger-ui:
+    path: /swagger-ui.html                # Swagger UI 界面地址
+    display-request-duration: true        # 显示请求耗时
+    operations-sorter: method             # 按 HTTP 方法排序
+    tags-sorter: alpha                    # 标签按字母排序
+  show-actuator: false                    # 不暴露 Actuator 端点信息
+
+# ============================================================
+# Actuator 监控与 Micrometer（依赖 spring-boot-starter-actuator 和 micrometer-registry-prometheus）
+# ============================================================
+management:
+  endpoints:
+    web:
+      base-path: /actuator
+      exposure:
+        include: health,info,metrics,prometheus  # 暴露的端点
+  endpoint:
+    health:
+      show-details: when_authorized        # 仅在授权时显示详细健康信息
+      probes:
+        enabled: true                      # 开启 Kubernetes 就绪/存活探针
+  health:
+    redis:
+      enabled: true                        # 启用 Redis 健康检查
+    rabbit:
+      enabled: true                        # 启用 RabbitMQ 健康检查
+  metrics:
+    tags:
+      application: ${spring.application.name} # 添加应用名称标签，便于 Prometheus 过滤
+
+# ============================================================
+# 日志配置（Logback，由 spring-boot-starter-logging 提供）
+# ============================================================
+logging:
+  level:
+    root: INFO
+    com.sunny.qxshop: INFO                # 项目包日志级别
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{requestId:-}] [%X{userId:-}] %logger{36} - %msg%n"  # 控制台格式，包含链路追踪 ID
+  file:
+    name: ${LOG_FILE:logs/qxshop.log}     # 日志文件路径
+  logback:
+    rollingpolicy:
+      max-file-size: 100MB                # 单个日志文件最大大小
+      max-history: 30                     # 保留天数
+      total-size-cap: 5GB                 # 日志总容量上限
+
+# ============================================================
+# 项目自定义业务配置（对应业务代码及第三方 SDK）
+# ============================================================
+qxshop:
+  # API 路由前缀
+  api:
+    prefix: /api/v1
+
+  # 跨域配置（CORS）
+  cors:
+    allowed-origins:
+      - ${STOREFRONT_ORIGIN:http://localhost:5173}  # 前端商城域名
+      - ${ADMIN_ORIGIN:http://localhost:5174}       # 管理后台域名
+    allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
+    allowed-headers: Authorization,Content-Type,X-Request-Id,X-Client-Type,X-Client-Version,Idempotency-Key
+    exposed-headers: X-Request-Id
+    allow-credentials: true                         # 允许携带凭证（Cookie）
+    max-age: 3600s
+
+  # 安全与 JWT 配置（依赖 jjwt 或 nimbus-jose-jwt）
+  security:
+    jwt:
+      issuer: ${JWT_ISSUER:qxshop}                  # JWT 签发者
+      audience: ${JWT_AUDIENCE:qxshop-web}          # 受众
+      access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:15m} # 普通用户 Access Token 有效期
+      refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:30d} # Refresh Token 有效期
+      admin-access-token-ttl: ${JWT_ADMIN_ACCESS_TOKEN_TTL:10m} # 管理员 Access Token（更短）
+      secret: ${JWT_SECRET:}                        # 签名密钥，必须 Base64 编码且长度 ≥ 256 bit，生产环境务必通过环境变量传入
+    password:
+      bcrypt-strength: ${BCRYPT_STRENGTH:12}        # Bcrypt 加密强度（12 为推荐值）
+    otp:
+      ttl: 5m                                       # 验证码有效期
+      resend-cooldown: 60s                          # 重发冷却时间
+      max-attempts: 5                               # 最大验证尝试次数（防暴力破解）
+
+  # 订单业务参数
+  order:
+    payment-timeout: ${ORDER_PAYMENT_TIMEOUT:30m}            # 支付超时自动关单时间
+    auto-confirm-receipt-after: ${ORDER_AUTO_CONFIRM_RECEIPT_AFTER:7d} # 自动确认收货时间
+    after-sale-window: ${ORDER_AFTER_SALE_WINDOW:7d}         # 售后申请窗口期
+
+  # 购物车配置
+  cart:
+    max-item-quantity: 99                     # 单个 SKU 最大购买数量
+    max-sku-types: 100                        # 购物车允许的最大 SKU 种类数
+    guest-cart-ttl: 7d                       # 未登录用户购物车在 Redis 中的过期时间
+
+  # 幂等性控制（基于 Redis）
+  idempotency:
+    default-ttl: 24h                         # 常规幂等 Key 过期时间
+    payment-callback-ttl: 30d                # 支付回调幂等 Key 延长有效期（应对重复回调）
+
+  # 对象存储配置（对应阿里云 OSS / 腾讯云 COS SDK，或本地模拟）
+  storage:
+    provider: ${STORAGE_PROVIDER:none}        # 存储提供商：none / oss / cos
+    bucket: ${STORAGE_BUCKET:}                # 存储桶名称
+    region: ${STORAGE_REGION:}                # 地区
+    endpoint: ${STORAGE_ENDPOINT:}            # 自定义 Endpoint
+    access-key-id: ${STORAGE_ACCESS_KEY_ID:}
+    access-key-secret: ${STORAGE_ACCESS_KEY_SECRET:}
+    public-base-url: ${STORAGE_PUBLIC_BASE_URL:}  # 公网访问基础 URL
+    upload-url-ttl: 5m                        # 预签名上传 URL 有效期
+    private-bucket: ${STORAGE_PRIVATE_BUCKET:true} # 是否私有读（需签名访问）
+
+  # 短信服务配置（对应阿里云/腾讯云短信 SDK，或 mock 模拟）
+  sms:
+    provider: ${SMS_PROVIDER:mock}            # 提供商：mock 表示模拟发送
+    sign-name: ${SMS_SIGN_NAME:QxShop}        # 短信签名
+    template-code: ${SMS_TEMPLATE_CODE:}      # 验证码模板 ID
+    access-key-id: ${SMS_ACCESS_KEY_ID:}
+    access-key-secret: ${SMS_ACCESS_KEY_SECRET:}
+
+  # RabbitMQ 交换机/队列/路由键定义（业务层，配合 spring-boot-starter-amqp）
+  rabbitmq:
+    domain-exchange: qxshop.domain.exchange   # 领域事件交换机（常规业务消息）
+    delay-exchange: qxshop.delay.exchange     # 延迟交换机（需安装延时插件）
+    dead-exchange: qxshop.dead.exchange       # 死信交换机
+    dead-queue: qxshop.dead.queue             # 死信队列
+    order-close-routing-key: order.close      # 订单关闭延迟消息路由键

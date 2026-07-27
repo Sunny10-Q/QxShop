@@ -1,0 +1,41 @@
+HELP.md
+target/
+
+### Project Docs ###
+QxShop-01-系统架构与技术选型.md
+QxShop-02-数据库表设计.md
+QxShop-03-前后端联调接口文档-Java详细版.md
+
+### Logs ###
+logs/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
